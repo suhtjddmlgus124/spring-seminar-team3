@@ -11,6 +11,7 @@ import jakarta.validation.Valid
 import com.wafflestudio.spring2026.auth.service.UserService
 import com.wafflestudio.spring2026.auth.dto.UserResponse
 import com.wafflestudio.spring2026.auth.dto.UserApprovalRequest
+import com.wafflestudio.spring2026.auth.dto.UserUpdateRequest
 import com.wafflestudio.spring2026.auth.AuthPrincipal
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.RequestParam
@@ -45,6 +46,21 @@ class UserController(
     @GetMapping("/me")
     fun getMe(@AuthenticationPrincipal principal: AuthPrincipal): ResponseEntity<UserResponse> {
         return ResponseEntity.ok(UserResponse.from(principal.user))
+    }
+
+    /** 본인의 이름과 GitHub 사용자명 수정. 보낸 항목만 바꾸며, 로그인한 사용자 누구나 쓸 수 있다. */
+    @PatchMapping("/me")
+    fun updateMe(
+        @Valid @RequestBody request: UserUpdateRequest,
+        @AuthenticationPrincipal principal: AuthPrincipal,
+    ): ResponseEntity<UserResponse> {
+        val user = principal.user
+        val name = if (request.name.isPresent) request.name.get() else user.name
+        val githubUsername =
+            if (request.githubUsername.isPresent) request.githubUsername.get() else user.githubUsername
+
+        val updatedUser = userService.updateProfile(user, name, githubUsername)
+        return ResponseEntity.ok(UserResponse.from(updatedUser))
     }
 
     /** 승인 전 사용자는 자기 자신이라도 여기로는 조회할 수 없고 /users/me 를 쓴다. */

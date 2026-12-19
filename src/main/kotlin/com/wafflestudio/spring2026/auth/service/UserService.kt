@@ -70,6 +70,12 @@ class UserService(
     fun getUser(id: Long): User 
         = userRepository.findByIdOrNull(id) ?: throw UserNotFoundException(id)
     
+    /** 이름과 GitHub 사용자명만 바꾼다. 이메일·역할·가입 상태는 그대로 둔다. */
+    fun updateProfile(user: User, name: String, githubUsername: String): User {
+        val updatedUser = user.copy(name = name, githubUsername = githubUsername)
+        return userRepository.save(updatedUser)
+    }
+
     fun approvalUser(user: User, status: UserStatus): User {
         if(user.status != UserStatus.PENDING) throw UserIsNotPendingException()
         
