@@ -13,6 +13,8 @@ import com.wafflestudio.spring2026.waggle.service.SeminarIsNotOpenException
 import com.wafflestudio.spring2026.waggle.service.AlreadyEnrolledException
 import com.wafflestudio.spring2026.waggle.service.EnrollmentPeriodClosedException
 import com.wafflestudio.spring2026.waggle.service.SessionNotFoundException
+import com.wafflestudio.spring2026.waggle.service.SessionNotLastException
+import com.wafflestudio.spring2026.waggle.service.SessionHasRecordsException
 import com.wafflestudio.spring2026.waggle.dto.session.InvalidRecordUpdateRequestException
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
@@ -230,6 +232,28 @@ class GlobalExceptionHandler {
             ApiErrorResponse(
                 code = "SESSION_NOT_FOUND",
                 message = exception.message ?: "회차가 존재하지 않습니다."
+            )
+        )
+
+    @ExceptionHandler(SessionNotLastException::class)
+    fun handleSessionNotLast(
+        exception: SessionNotLastException,
+    ): ResponseEntity<ApiErrorResponse> =
+        ResponseEntity.status(HttpStatus.CONFLICT).body(
+            ApiErrorResponse(
+                code = "SESSION_NOT_LAST",
+                message = exception.message ?: "마지막 회차만 삭제할 수 있습니다.",
+            )
+        )
+
+    @ExceptionHandler(SessionHasRecordsException::class)
+    fun handleSessionHasRecords(
+        exception: SessionHasRecordsException,
+    ): ResponseEntity<ApiErrorResponse> =
+        ResponseEntity.status(HttpStatus.CONFLICT).body(
+            ApiErrorResponse(
+                code = "SESSION_HAS_RECORDS",
+                message = exception.message ?: "출석 또는 과제 기록이 있는 회차는 삭제할 수 없습니다.",
             )
         )
 

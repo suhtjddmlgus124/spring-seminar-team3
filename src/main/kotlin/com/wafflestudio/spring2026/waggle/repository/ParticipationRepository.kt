@@ -19,6 +19,8 @@ interface ParticipationRepository: ListCrudRepository<Participation, Long> {
         enrollmentIds: Collection<Long>,
     ): List<Participation>
 
+    fun existsBySessionId(sessionId: Long): Boolean
+
     @Modifying
     @Query("DELETE FROM participations WHERE enrollmentId = :enrollmentId")
     fun deleteAllByEnrollmentId(@Param("enrollmentId") enrollmentId: Long): Int
