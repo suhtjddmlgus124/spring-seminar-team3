@@ -4,10 +4,12 @@ import org.springframework.data.annotation.Id
 import org.springframework.data.relational.core.mapping.Column
 import org.springframework.data.relational.core.mapping.Table
 import java.time.Instant
+import org.springframework.data.annotation.Version
 
 enum class UserRole { ROOKIE, STAFF, ADMIN }
 
-enum class UserStatus { PENDING, APPROVED, REJECTED }
+enum class UserStatus { PENDING, APPROVED, REJECTED, WITHDRAWN }
+
 
 @Table("users")
 data class User(
@@ -37,4 +39,6 @@ data class User(
 
     @Column("seminarId")
     val seminarId: Long?,
+    @Version
+    val version: Long? = null,
 )

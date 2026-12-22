@@ -3,6 +3,13 @@ package com.wafflestudio.spring2026.user
 import com.wafflestudio.spring2026.support.Week4ApiIntegrationTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import com.wafflestudio.spring2026.auth.model.UserStatus
+import com.wafflestudio.spring2026.auth.repository.UserRepository
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.dao.OptimisticLockingFailureException
+import org.springframework.data.repository.findByIdOrNull
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
 
 class UserWithdrawalApiTest : Week4ApiIntegrationTest() {
     @Test
@@ -61,5 +68,22 @@ class UserWithdrawalApiTest : Week4ApiIntegrationTest() {
         approve(signupRookie(email)).andExpect { status { isOk() } }
 
         return login(email)
+    }
+
+    @Autowired
+    private lateinit var userRepository: UserRepository
+
+    @Test
+    fun `탈퇴 전에 읽어 둔 프로필로 탈퇴 상태를 되돌릴 수 없다`() {
+        val rookie = approvedRookie()
+        val staleUser = assertNotNull(userRepository.findByIdOrNull(rookie.id))
+
+        deleteAs(rookie.token, "/users/me").andExpect { status { isNoContent() } }
+
+        assertFailsWith<OptimisticLockingFailureException> {
+            userRepository.save(staleUser.copy(name = "Updated"))
+        }
+        assertEquals(UserStatus.WITHDRAWN, userRepository.findByIdOrNull(rookie.id)?.status)
+        getAs(rookie.token, "/users/me").andExpect { status { isUnauthorized() } }
     }
 }

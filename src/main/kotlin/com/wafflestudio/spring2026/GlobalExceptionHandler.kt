@@ -25,7 +25,8 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
 import com.wafflestudio.spring2026.waggle.dto.enrollment.InvalidEnrollmentUpdateRequestException
-
+import com.wafflestudio.spring2026.auth.service.AdminCannotWithdrawException
+import org.springframework.dao.OptimisticLockingFailureException
 
 @RestControllerAdvice
 class GlobalExceptionHandler {
@@ -231,4 +232,21 @@ class GlobalExceptionHandler {
                 message = exception.message ?: "회차가 존재하지 않습니다."
             )
         )
+
+    @ExceptionHandler(AdminCannotWithdrawException::class)
+    fun handleAdminCannotWithdraw(
+        e: AdminCannotWithdrawException,
+    ): ResponseEntity<ApiErrorResponse> =
+        ResponseEntity.status(HttpStatus.CONFLICT)
+            .body(ApiErrorResponse(code = "ADMIN_CANNOT_WITHDRAW", message = e.message!!))
+
+    @ExceptionHandler(OptimisticLockingFailureException::class)
+    fun handleConcurrentModification(): ResponseEntity<ApiErrorResponse> =
+        ResponseEntity.status(HttpStatus.CONFLICT)
+            .body(
+                ApiErrorResponse(
+                    code = "CONCURRENT_MODIFICATION",
+                    message = "정보가 다른 요청에 의해 변경되었습니다.",
+                ),
+            )
 }

@@ -14,6 +14,7 @@ interface UserRepository: ListCrudRepository<User, Long> {
         """
         SELECT * FROM users
         WHERE role <> 'ADMIN'
+        AND status <> 'WITHDRAWN'
         AND (:status IS NULL OR status = :status)
         AND (:role IS NULL OR role = :role)
         ORDER BY createdAt DESC, id DESC
@@ -31,6 +32,7 @@ interface UserRepository: ListCrudRepository<User, Long> {
         """
         SELECT COUNT(*) FROM users
         WHERE role <> 'ADMIN'
+        AND status <> 'WITHDRAWN'
         AND (:status IS NULL OR status = :status)
         AND (:role IS NULL OR role = :role)
         """
@@ -39,4 +41,7 @@ interface UserRepository: ListCrudRepository<User, Long> {
         @Param("status") status: String?,
         @Param("role") role: String?,
     ): Long
+
+    @Query("SELECT * FROM users WHERE id = :id FOR UPDATE")
+    fun findByIdForUpdate(@Param("id") id: Long): User?
 }

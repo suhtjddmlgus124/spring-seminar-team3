@@ -20,6 +20,7 @@ import com.wafflestudio.spring2026.PageQuery
 import com.wafflestudio.spring2026.PageResponse
 import com.wafflestudio.spring2026.auth.model.UserRole
 import com.wafflestudio.spring2026.auth.model.UserStatus
+import org.springframework.web.bind.annotation.DeleteMapping
 
 @RequestMapping("/users")
 @RestController
@@ -89,6 +90,12 @@ class UserController(
         val response = UserResponse.from(updatedUser)
         return ResponseEntity.ok(response)
     }
-
+    @DeleteMapping("/me")
+    fun withdrawMe(
+        @AuthenticationPrincipal principal: AuthPrincipal,
+    ): ResponseEntity<Void> {
+        userService.withdraw(principal.userId)
+        return ResponseEntity.noContent().build()
+    }
 }
 
