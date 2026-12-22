@@ -2,7 +2,7 @@
 
 ## 1. upstream 대비 추가한 테스트
 
-이 문서는 운영진 테스트 목록 전체가 아니라, 로컬 `upstream/main`(`5a061d0`)과 비교해 팀이 추가한 테스트를 설명한다. 아래 목록은 `git diff --name-status upstream/main -- src/test`로 확인했다. 이번 수정에서는 기존 Kotlin 테스트 파일과 기대값을 변경하지 않고 운영 코드를 수정했다.
+이 문서는 2026-11-24에 로컬 `upstream/main`(`5a061d0`)과 비교해 확인한 팀 자체 테스트와 현재 실행 방법을 설명한다.
 
 | 추가한 테스트 파일 | 테스트 수 | 확인하는 동작 |
 | --- | ---: | --- |
@@ -11,11 +11,11 @@
 | [EnrollmentRollbackIntegrationTest](enrollment/EnrollmentRollbackIntegrationTest.kt) | 1 | 실제 신청 INSERT가 끝난 뒤 예외를 주입하여 신청 롤백·기존 데이터 보존·재신청 확인 |
 | [ParticipationRollbackIntegrationTest](../team/ParticipationRollbackIntegrationTest.kt) | 1 | 첫 기록을 실제 수정한 뒤 두 번째 저장을 실패시켜 일괄 수정 전체 롤백 확인 |
 | [TeamEnrollmentUpdateApiTest](../team/TeamEnrollmentUpdateApiTest.kt) | 4 | 수강 정보 부분 수정, Grace Day 경계값, 잘못된 입력의 무변경, 권한과 세미나 소속 검증 |
-| [EnrollmentCancelAndRecordRollbackTest](waggle/EnrollmentCancelAndRecordRollbackTest.kt) | 4 | 중복 취소, 일괄 수정 실패, 생략·null 구분. 기존 로컬 DB 데이터가 필요한 테스트이며 아래에 한계를 명시함 |
+| [EnrollmentCancelAndRecordRollbackTest](waggle/EnrollmentCancelAndRecordRollbackTest.kt) | 4 | 중복 취소와 참여 기록 삭제, 일괄 수정 사전 검증, 필드 생략과 `null` 구분 |
 
-추가된 Kotlin 테스트는 총 6개 파일, 13개 메서드다. 앞의 5개 파일은 기존 `ApiIntegrationTest`를 상속해 Testcontainers `mysql:8.4`에서 필요한 사용자·세미나·신청을 직접 만든다. 마지막 파일은 별도 `@SpringBootTest`를 사용한다.
+위 6개 클래스의 테스트는 총 13개다. 모두 `ApiIntegrationTest`의 Testcontainers 설정을 사용하며, 필요한 사용자·세미나·신청을 `mysql:8.4` 컨테이너에 직접 만든다.
 
-현재 체크아웃과 위 upstream 참조 사이에는 공통 Kotlin 테스트의 수정은 없지만, 5주차 upstream에 있는 `SessionDeletionApiTest`, `UserProfileApiTest`, `UserWithdrawalApiTest` 세 파일이 현재 체크아웃에는 없다. 이는 비교 대상 브랜치의 주차 차이이며, 이번 작업에서 이 파일들을 삭제하거나 복구하지 않았다. 따라서 현재 로컬 전체 테스트의 통과와 최신 upstream의 모든 테스트 통과는 구분해야 한다.
+2026-11-24 검증 당시에는 5주차 upstream의 `SessionDeletionApiTest`, `UserProfileApiTest`, `UserWithdrawalApiTest` 세 파일이 로컬 브랜치에 없어 아래 검증 결과에 포함되지 않았다.
 
 운영진이 제공한 [EnrollmentConcurrencyApiTest](enrollment/EnrollmentConcurrencyApiTest.kt)에도 정원 경쟁·중복 신청·중복 취소·신청/취소 혼합 시나리오가 있다. 팀의 정원·중복 신청 테스트는 HTTP 응답뿐 아니라 실제 DB 행 수와 신청 ID를 직접 확인하는 보충 검증이다. 기존 운영진 테스트를 대체하거나 검증을 완화한 것이 아니다.
 
@@ -138,22 +138,22 @@ V4에는 기존 데이터를 삭제하거나 덮어쓰는 SQL이 없다. 중복�
 
 첫 `save`는 실제 DB에 실행하고 즉시 다시 조회하여 `PRESENT / PASSED`로 바뀐 기록을 보관한다. 서비스 실패 후 `successfulSaves == 1`과 첫 변경 값이 실제로 관찰되었음을 확인한다. 마지막으로 별도 트랜잭션에서 전체 목록을 다시 조회하여 변경 전 목록과 동일한지 비교한다. 실패 주입은 `finally`에서 해제한다. 따라서 존재하지 않는 ID를 사전 검사로 거절하는 경우와 달리, 첫 DB 쓰기 이후 발생한 실패의 롤백을 검증한다.
 
-### 기존 로컬 DB 기반 테스트의 범위와 한계
+### 중복 취소와 출석·과제 기록 검증
 
-`EnrollmentCancelAndRecordRollbackTest`도 upstream 대비 추가된 팀 테스트이므로 목록에 포함한다. 다만 이 클래스는 `ApiIntegrationTest`를 상속하지 않아 기본 실행 시 `application.yaml`의 로컬 DB(`localhost:3306/waggle`)를 사용한다. 환경 변수 등으로 datasource를 별도로 지정할 수 있다.
+`EnrollmentCancelAndRecordRollbackTest`는 `Week4ApiIntegrationTest`를 상속한다. DB 상태를 검사하는 세 테스트는 각각 세미나와 회차를 만들고 승인된 루키 계정으로 수강을 신청한다. 데이터 준비에 실패하면 해당 테스트도 실패한다.
 
-첫 세 메서드는 DB에서 세미나와 해당 회차를 찾아 사용하며, 없으면 `return`으로 끝난다. 이 경우 JUnit은 테스트를 성공으로 표시하지만 동시 취소·일괄 수정·부분 초기화 검증은 실행되지 않는다. 데이터가 있으면 외래 키에 필요한 사용자 ID `999901`, `999902`, `999903`도 준비되어 있어야 한다. 이 클래스는 자체적으로 해당 사용자들을 만들지 않는다.
+중복 취소 테스트는 `runConcurrently`로 같은 신청을 두 번 동시에 취소한다. 한 건만 성공하고 다른 한 건은 `MyEnrollmentNotFoundException`이 발생하는지, 신청과 연결된 참여 기록이 모두 삭제되었는지 확인한다.
 
-이 클래스의 이름에 롤백이 포함된 메서드는 두 번째 명령에 존재하지 않는 신청 ID를 전달한다. 현재 서비스는 전체 ID를 먼저 검증하므로 실제 첫 기록을 쓰기 전에 예외가 발생한다. 따라서 이 메서드를 첫 DB 쓰기 이후 롤백의 근거로 사용하지 않는다. 그 근거는 위 두 실제 쓰기 실패 주입 테스트다. 네 번째 파서 테스트는 생략·null 구분을 직접 검사하지만 Spring 컨텍스트 시작에는 DB가 필요하다.
+일괄 수정 테스트는 두 번째 명령에 존재하지 않는 신청 ID를 전달해 사전 검증에서 첫 번째 기록도 저장되지 않는지 확인한다. 실제 저장 후 롤백은 위 `ParticipationRollbackIntegrationTest`에서 검증한다. 부분 수정 테스트와 파서 테스트는 필드 생략과 명시적 `null`을 구분하는지 확인한다.
 
 ## 실행 명령과 검증 결과
 
-JDK 21과 Docker가 필요하다. 아래 자체 테스트 5개 클래스는 Testcontainers가 별도의 MySQL을 시작하므로 로컬 개발 DB를 준비하지 않아도 된다. 최초 실행에는 Gradle 의존성과 컨테이너 이미지 다운로드가 필요할 수 있다.
+JDK 21과 실행 중인 Docker가 필요하다. Testcontainers가 MySQL을 시작하므로 로컬 개발 DB를 준비할 필요가 없다. 최초 실행에는 Gradle 의존성과 컨테이너 이미지 다운로드가 필요할 수 있다.
 
-프로젝트 루트의 PowerShell에서 fixture를 직접 준비하는 자체 테스트 9개를 실행한다.
+프로젝트 루트의 PowerShell에서 위 팀 자체 테스트 13개를 실행한다.
 
 ```powershell
-.\gradlew.bat test --tests '*EnrollmentCapacityConcurrencyIntegrationTest' --tests '*DuplicateEnrollmentConcurrencyTest' --tests '*EnrollmentRollbackIntegrationTest' --tests '*ParticipationRollbackIntegrationTest' --tests '*TeamEnrollmentUpdateApiTest'
+.\gradlew.bat test --tests '*EnrollmentCapacityConcurrencyIntegrationTest' --tests '*DuplicateEnrollmentConcurrencyTest' --tests '*EnrollmentRollbackIntegrationTest' --tests '*ParticipationRollbackIntegrationTest' --tests '*TeamEnrollmentUpdateApiTest' --tests '*EnrollmentCancelAndRecordRollbackTest'
 ```
 
 기존 운영진 동시성 테스트를 별도로 확인한다.
@@ -162,19 +162,21 @@ JDK 21과 Docker가 필요하다. 아래 자체 테스트 5개 클래스는 Test
 .\gradlew.bat test --tests '*EnrollmentConcurrencyApiTest'
 ```
 
-로컬 DB 기반 팀 테스트는 앞서 설명한 DB와 fixture 조건을 준비한 뒤 실행한다.
+중복 취소와 출석·과제 기록 테스트 4개만 실행하려면 다음 명령을 사용한다.
 
 ```powershell
 .\gradlew.bat test --tests '*EnrollmentCancelAndRecordRollbackTest'
 ```
 
-현재 체크아웃의 전체 테스트는 다음 명령으로 실행한다. Testcontainers 테스트와 로컬 DB 기반 테스트가 모두 포함되므로 두 환경 조건이 모두 적용된다.
+전체 테스트는 다음 명령으로 실행한다.
 
 ```powershell
 .\gradlew.bat test
 ```
 
-2026-11-24 검증 결과: 수정 전 전체 실행에서는 89개 중 71개가 통과하고 18개가 실패했다. 실패 원인은 수강 정보 PATCH의 `404` 응답 12개와 기록 수정 API가 기대한 `204` 대신 `200`을 반환한 6개였으며, 이 결과를 race condition 재현 결과로 해석하지 않는다. 누락된 수강 정보 PATCH 연결과 응답 DTO, 기록 수정 API의 `204` 응답과 입력 처리를 운영 코드에서 수정했다. 기존 Kotlin 테스트 파일과 기대값에는 변경이 없다.
+### 2026-11-24 검증 기록 (`EnrollmentCancelAndRecordRollbackTest`의 Testcontainers 전환 전)
+
+수정 전 전체 실행에서는 89개 중 71개가 통과하고 18개가 실패했다. 실패 원인은 수강 정보 PATCH의 `404` 응답 12개와 기록 수정 API가 기대한 `204` 대신 `200`을 반환한 6개였으며, 이 결과를 race condition 재현 결과로 해석하지 않는다. 누락된 수강 정보 PATCH 연결과 응답 DTO, 기록 수정 API의 `204` 응답과 입력 처리를 운영 코드에서 수정했다. 기존 Kotlin 테스트 파일과 기대값에는 변경이 없다.
 
 수정 후 실제 실행한 명령은 `.\gradlew.bat test --offline --no-daemon`이며, 2026-11-24 22:35 KST에 `BUILD SUCCESSFUL`로 종료했다. XML 보고서 20개를 합산한 결과 테스트 89개, 실패 0개, 오류 0개, skipped 0개다. `--offline`은 이미 내려받은 의존성을 사용하기 위한 이번 실행 옵션이다.
 
@@ -182,6 +184,6 @@ JDK 21과 Docker가 필요하다. 아래 자체 테스트 5개 클래스는 Test
 | --- | ---: | --- |
 | fixture를 직접 준비하는 팀 자체 테스트 5개 클래스 | 9 | 모두 통과. 정원 경쟁·신청/취소 혼합·중복 신청·실제 첫 DB 쓰기 이후 롤백·수강 정보 수정 검증 포함 |
 | 로컬 DB 기반 `EnrollmentCancelAndRecordRollbackTest` | 4 | JUnit 결과 모두 성공. 첫 세 메서드는 fixture 미존재 시 조기 반환할 수 있으므로 이 결과만으로 해당 검증 실행을 보장하지 않음 |
-| 현재 체크아웃의 전체 테스트 | 89 | 모두 통과. 실패 0, 오류 0, skipped 0 |
+| 당시 전체 테스트 | 89 | 모두 통과. 실패 0, 오류 0, skipped 0 |
 
-HTML 보고서는 프로젝트 루트의 `build/reports/tests/test/index.html`, XML 결과는 `build/test-results/test`에 생성된다. 전체 테스트 수는 현재 체크아웃 기준이며 upstream에만 있는 세 테스트 파일은 포함하지 않는다.
+HTML 보고서는 프로젝트 루트의 `build/reports/tests/test/index.html`, XML 결과는 `build/test-results/test`에 생성된다.
