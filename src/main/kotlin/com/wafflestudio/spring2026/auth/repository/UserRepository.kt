@@ -14,14 +14,11 @@ interface UserRepository: ListCrudRepository<User, Long> {
         """
         SELECT * FROM users
         WHERE role <> 'ADMIN'
+        AND status <> 'WITHDRAWN'
         AND (:status IS NULL OR status = :status)
         AND (:role IS NULL OR role = :role)
         ORDER BY createdAt DESC, id DESC
         LIMIT :limit OFFSET :offset
-        WHERE role <> 'ADMIN'
-        AND status <> 'WITHDRAWN'
-        AND (:status IS NULL OR status = :status)
-        AND (:role IS NULL OR role = :role)
         """
     )
     fun searchApplicants(
@@ -34,9 +31,6 @@ interface UserRepository: ListCrudRepository<User, Long> {
     @Query(
         """
         SELECT COUNT(*) FROM users
-        WHERE role <> 'ADMIN'
-        AND (:status IS NULL OR status = :status)
-        AND (:role IS NULL OR role = :role)
         WHERE role <> 'ADMIN'
         AND status <> 'WITHDRAWN'
         AND (:status IS NULL OR status = :status)

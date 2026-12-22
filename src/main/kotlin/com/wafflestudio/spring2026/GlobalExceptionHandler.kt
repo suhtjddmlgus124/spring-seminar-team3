@@ -232,4 +232,21 @@ class GlobalExceptionHandler {
                 message = exception.message ?: "회차가 존재하지 않습니다."
             )
         )
+
+    @ExceptionHandler(AdminCannotWithdrawException::class)
+    fun handleAdminCannotWithdraw(
+        e: AdminCannotWithdrawException,
+    ): ResponseEntity<ApiErrorResponse> =
+        ResponseEntity.status(HttpStatus.CONFLICT)
+            .body(ApiErrorResponse(code = "ADMIN_CANNOT_WITHDRAW", message = e.message!!))
+
+    @ExceptionHandler(OptimisticLockingFailureException::class)
+    fun handleConcurrentModification(): ResponseEntity<ApiErrorResponse> =
+        ResponseEntity.status(HttpStatus.CONFLICT)
+            .body(
+                ApiErrorResponse(
+                    code = "CONCURRENT_MODIFICATION",
+                    message = "정보가 다른 요청에 의해 변경되었습니다.",
+                ),
+            )
 }

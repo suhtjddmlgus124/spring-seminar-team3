@@ -59,6 +59,8 @@ class EnrollmentService(
     private val seminarRepository: SeminarRepository,
     private val seminarService: SeminarService,
     private val participationRepository: ParticipationRepository,
+
+    private val userRepository: UserRepository,
 ) {
     /**
      * 수강 신청. 선착순이라 별도 승인 없이 즉시 확정된다.
@@ -80,7 +82,7 @@ class EnrollmentService(
         if (currentRookie.status != UserStatus.APPROVED) throw RookieIsNotApprovedException()
 
         val seminarId = seminar.id!!
-        val rookieId = rookie.id!!
+
 
         // 세미나 행을 커밋까지 잠가 같은 세미나의 중복 확인, 정원 확인, 저장을 순서대로 처리한다.
         val lockedSeminar = seminarRepository.findByIdForUpdate(seminarId)

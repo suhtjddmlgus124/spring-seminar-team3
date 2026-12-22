@@ -39,6 +39,7 @@ class UserService(
     private val userRepository: UserRepository,
     private val seminarRepository: SeminarRepository,
     private val passwordEncoder: PasswordEncoder,
+    private val enrollmentService: EnrollmentService,
 ) {
     fun createUser(
         email: String,

@@ -69,11 +69,7 @@ class EnrollmentController(
         @AuthenticationPrincipal principal: AuthPrincipal,
     ): ResponseEntity<Void> {
         accessPolicy.requireRookie(principal)
-        val seminar = seminarService.getSeminar(seminarId)
-        val enrollment = enrollmentService.getMyEnrollment(seminarId, principal.userId)
-
-        enrollmentService.deleteEnrollment(seminar, enrollment, now())
-
+        enrollmentService.cancelMyEnrollment(seminarId, principal.userId, now())
         return ResponseEntity.noContent().build()
     }
 
@@ -96,7 +92,9 @@ class EnrollmentController(
     @AuthenticationPrincipal principal: AuthPrincipal,
     ): ResponseEntity<EnrollmentUpdateResponse> {
         accessPolicy.requireSeminarManager(principal, seminarId)
-
+        seminarService.getSeminar(seminarId)
+        enrollmentService.getEnrollment(seminarId, enrollmentId)
+        accessPolicy.requireSeminarManager(principal, seminarId)
         val request = enrollmentUpdateParser.parse(body)
         val enrollment = enrollmentService.updateEnrollment(
             seminarId,
