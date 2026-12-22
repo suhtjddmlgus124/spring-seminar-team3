@@ -91,7 +91,7 @@ class EnrollmentController(
     @RequestBody body: JsonNode,
     @AuthenticationPrincipal principal: AuthPrincipal,
     ): ResponseEntity<EnrollmentUpdateResponse> {
-        accessPolicy.requireSeminarManager(principal, seminarId)
+        
         seminarService.getSeminar(seminarId)
         enrollmentService.getEnrollment(seminarId, enrollmentId)
         accessPolicy.requireSeminarManager(principal, seminarId)
