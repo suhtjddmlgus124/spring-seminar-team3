@@ -1,4 +1,4 @@
-# Waggle 서버의 Deployment 양식입니다. TODO 1 이 적힌 곳의 <team> 을 팀 이름으로 바꿔 주세요.
+# Waggle 서버의 Deployment 양식입니다. TODO 1 이 적힌 곳의 team3 을 팀 이름으로 바꿔 주세요.
 # 직접 apply 하지 않습니다. main 에 push 하면 .github/workflows/deploy.yml 이 적용합니다.
 apiVersion: apps/v1
 kind: Deployment
