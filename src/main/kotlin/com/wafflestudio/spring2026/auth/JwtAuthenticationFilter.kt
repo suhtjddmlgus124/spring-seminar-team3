@@ -12,6 +12,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.stereotype.Component
 import org.springframework.web.filter.OncePerRequestFilter
+import com.wafflestudio.spring2026.auth.model.UserStatus
 
 /**
  * 토큰이 없거나 잘못됐으면 여기서 예외를 던지지 않고 그냥 인증하지 않은 채 흘려보낸다.
@@ -52,6 +53,7 @@ class JwtAuthenticationFilter(
 
         val userId = claims.subject?.toLongOrNull() ?: return null
         val user = userRepository.findByIdOrNull(userId) ?: return null
+        if (user.status == UserStatus.WITHDRAWN) return null
         val expiresAt = claims.expiration?.toInstant() ?: return null
 
         return AuthPrincipal(user = user, jti = jti, expiresAt = expiresAt)

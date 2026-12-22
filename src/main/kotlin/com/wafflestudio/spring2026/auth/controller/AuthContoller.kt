@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 
+
 @RequestMapping("/auth")
 @RestController
 class AuthController(
@@ -58,5 +59,6 @@ class AuthController(
         authService.logout(principal)
         return ResponseEntity.noContent().build()
     }
+
 
 }

@@ -19,6 +19,10 @@ import com.wafflestudio.spring2026.waggle.dto.enrollment.InvalidEnrollmentUpdate
 import com.wafflestudio.spring2026.waggle.repository.ParticipationRepository
 import com.wafflestudio.spring2026.PageQuery
 import com.wafflestudio.spring2026.PageResponse
+import com.wafflestudio.spring2026.auth.repository.UserRepository
+import com.wafflestudio.spring2026.auth.service.UserNotFoundException
+import org.springframework.transaction.annotation.Propagation
+
 
 class EnrollmentNotFoundException(enrollmentId: Long): RuntimeException(
     "ID가 ${enrollmentId}인 수강 신청을 찾을 수 없습니다."
@@ -48,12 +52,15 @@ class EnrollmentPeriodClosedException: RuntimeException(
     "신청 기간에만 취소할 수 있습니다."
 )
 
+
 @Service
 class EnrollmentService(
     private val enrollmentRepository: EnrollmentRepository,
     private val seminarRepository: SeminarRepository,
     private val seminarService: SeminarService,
     private val participationRepository: ParticipationRepository,
+
+    private val userRepository: UserRepository,
 ) {
     /**
      * 수강 신청. 선착순이라 별도 승인 없이 즉시 확정된다.
@@ -67,11 +74,15 @@ class EnrollmentService(
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun createEnrollment(seminar: Seminar, rookie: User, now: Instant): Enrollment {
-        if (rookie.role != UserRole.ROOKIE) throw UserIsNotRookieException()
-        if (rookie.status != UserStatus.APPROVED) throw RookieIsNotApprovedException()
+        val rookieId = rookie.id!!
+        val currentRookie = userRepository.findByIdForUpdate(rookieId)
+            ?: throw UserNotFoundException(rookieId)
+
+        if (currentRookie.role != UserRole.ROOKIE) throw UserIsNotRookieException()
+        if (currentRookie.status != UserStatus.APPROVED) throw RookieIsNotApprovedException()
 
         val seminarId = seminar.id!!
-        val rookieId = rookie.id!!
+
 
         // 세미나 행을 커밋까지 잠가 같은 세미나의 중복 확인, 정원 확인, 저장을 순서대로 처리한다.
         val lockedSeminar = seminarRepository.findByIdForUpdate(seminarId)
@@ -194,31 +205,45 @@ class EnrollmentService(
     }
     /** 신청·기록 수정과 같은 세미나 행을 잠그고, 연결된 기록과 수강 신청을 함께 삭제한다. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun cancelMyEnrollment(
-        seminarId: Long,
-        rookieId: Long,
-        now: Instant,
-    ) {
+fun cancelMyEnrollment(seminarId: Long, rookieId: Long, now: Instant) {
+    val seminar = seminarRepository.findByIdForUpdate(seminarId)
+        ?: throw SeminarNotFoundException(seminarId)
+
+    if (!isInEnrollmentPeriod(seminar, now)) {
+        throw EnrollmentPeriodClosedException()
+    }
+
+    val enrollment = enrollmentRepository.findBySeminarIdAndRookieId(seminarId, rookieId)
+        ?: throw MyEnrollmentNotFoundException(seminarId)
+
+    deleteEnrollmentWithRecords(enrollment)
+}
+
+@Transactional(propagation = Propagation.MANDATORY)
+fun cancelEnrollmentsForWithdrawal(userId: Long, now: Instant) {
+    
+    for (seminarId in enrollmentRepository.findSeminarIdsByRookieId(userId)) {
         val seminar = seminarRepository.findByIdForUpdate(seminarId)
             ?: throw SeminarNotFoundException(seminarId)
+        if (!isInEnrollmentPeriod(seminar, now)) continue
 
-        if (now.isBefore(seminar.applyStartAt) || !now.isBefore(seminar.applyEndAt)) {
-            throw EnrollmentPeriodClosedException()
-        }
+        
+        val enrollment = enrollmentRepository.findBySeminarIdAndRookieId(seminarId, userId)
+            ?: continue
+        deleteEnrollmentWithRecords(enrollment)
+    }
+}
 
-        val enrollment = enrollmentRepository.findBySeminarIdAndRookieId(
-            seminarId,
-            rookieId,
-        ) ?: throw MyEnrollmentNotFoundException(seminarId)
+    private fun isInEnrollmentPeriod(seminar: Seminar, now: Instant): Boolean =
+        !now.isBefore(seminar.applyStartAt) && now.isBefore(seminar.applyEndAt)
 
-        participationRepository.deleteAllByEnrollmentId(enrollment.id!!)
+    private fun deleteEnrollmentWithRecords(enrollment: Enrollment) {
+        val enrollmentId = enrollment.id!!
+        participationRepository.deleteAllByEnrollmentId(enrollmentId)
 
-        val deletedCount = enrollmentRepository.deleteByIdReturningCount(
-            enrollment.id,
-        )
-
-        if (deletedCount != 1) {
-            throw MyEnrollmentNotFoundException(seminarId)
+        if (enrollmentRepository.deleteByIdReturningCount(enrollmentId) != 1) {
+            throw MyEnrollmentNotFoundException(enrollment.seminarId)
         }
     }
+
 }

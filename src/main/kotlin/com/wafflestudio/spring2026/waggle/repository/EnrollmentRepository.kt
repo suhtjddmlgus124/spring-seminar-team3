@@ -48,4 +48,7 @@ interface EnrollmentRepository: ListCrudRepository<Enrollment, Long> {
         @Param("limit") limit: Int,
         @Param("offset") offset: Long,
     ): List<Enrollment>
+
+    @Query("SELECT seminarId FROM enrollments WHERE rookieId = :rookieId ORDER BY seminarId")
+    fun findSeminarIdsByRookieId(@Param("rookieId") rookieId: Long): List<Long>
 }

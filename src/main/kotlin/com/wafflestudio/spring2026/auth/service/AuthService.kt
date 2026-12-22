@@ -5,6 +5,7 @@ import com.wafflestudio.spring2026.auth.repository.UserRepository
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Service
 import java.time.Instant
+import com.wafflestudio.spring2026.auth.model.UserStatus
 
 /**
  * 가입하지 않은 이메일과 비밀번호 불일치를 구분하지 않는다.
@@ -20,6 +21,7 @@ class AuthService(
 ) {
     fun login(email: String, password: String, now: Instant): String {
         val user = userRepository.findByEmail(email) ?: throw InvalidCredentialsException()
+        if (user.status == UserStatus.WITHDRAWN) throw InvalidCredentialsException()
         if (!passwordEncoder.matches(password, user.password)) throw InvalidCredentialsException()
 
         return jwtService.issue(userId = user.id!!, now = now)

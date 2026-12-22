@@ -12,6 +12,9 @@ import com.wafflestudio.spring2026.waggle.repository.SeminarRepository
 import com.wafflestudio.spring2026.PageQuery
 import com.wafflestudio.spring2026.PageResponse
 import com.wafflestudio.spring2026.waggle.service.SeminarNotFoundException
+import com.wafflestudio.spring2026.waggle.service.EnrollmentService
+import org.springframework.transaction.annotation.Isolation
+import org.springframework.transaction.annotation.Transactional
 
 class UserNotFoundException(userId: Long): RuntimeException(
     "ID가 ${userId}인 사용자를 찾을 수 없습니다."
@@ -29,11 +32,14 @@ class InvalidApplicantRoleException: RuntimeException(
     "role 은 STAFF 또는 ROOKIE 여야 합니다."
 )
 
+class AdminCannotWithdrawException : RuntimeException("와장은 탈퇴할 수 없습니다.")
+
 @Service
 class UserService(
     private val userRepository: UserRepository,
     private val seminarRepository: SeminarRepository,
     private val passwordEncoder: PasswordEncoder,
+    private val enrollmentService: EnrollmentService,
 ) {
     fun createUser(
         email: String,
@@ -70,6 +76,12 @@ class UserService(
     fun getUser(id: Long): User 
         = userRepository.findByIdOrNull(id) ?: throw UserNotFoundException(id)
     
+    /** 이름과 GitHub 사용자명만 바꾼다. 이메일·역할·가입 상태는 그대로 둔다. */
+    fun updateProfile(user: User, name: String, githubUsername: String): User {
+        val updatedUser = user.copy(name = name, githubUsername = githubUsername)
+        return userRepository.save(updatedUser)
+    }
+
     fun approvalUser(user: User, status: UserStatus): User {
         if(user.status != UserStatus.PENDING) throw UserIsNotPendingException()
         
@@ -91,5 +103,14 @@ class UserService(
         val users = userRepository.searchApplicants(statusName, roleName, query.size, query.offset)
         val total = userRepository.countApplicants(statusName, roleName)
         return PageResponse.of(users, query, total)
+    }
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    fun withdraw(userId: Long) {
+        val user = userRepository.findByIdForUpdate(userId) ?: throw UserNotFoundException(userId)
+        if (user.role == UserRole.ADMIN) throw AdminCannotWithdrawException()
+        if (user.status == UserStatus.WITHDRAWN) return
+
+        enrollmentService.cancelEnrollmentsForWithdrawal(userId, Instant.now())
+        userRepository.save(user.copy(status = UserStatus.WITHDRAWN))
     }
 }

@@ -6,7 +6,7 @@ import jakarta.validation.constraints.AssertTrue
 data class UserApprovalRequest(
     val status: UserStatus
 ) {
-    @get:AssertTrue(message = "status를 PENDING으로 바꿀 수 없습니다.")
+    @get:AssertTrue(message = "가입 심사의 status는 APPROVED 또는 REJECTED여야 합니다.")
     val isStatus: Boolean
-        get() = status != UserStatus.PENDING
+        get() = status == UserStatus.APPROVED || status == UserStatus.REJECTED
 }
