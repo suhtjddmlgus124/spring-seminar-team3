@@ -6,12 +6,9 @@ import org.springframework.http.ResponseEntity
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.PathVariable
-import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PostMapping
-import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
-import tools.jackson.databind.JsonNode
 import com.wafflestudio.spring2026.auth.AccessPolicy
 import com.wafflestudio.spring2026.auth.AuthPrincipal
 import com.wafflestudio.spring2026.PageQuery
@@ -21,10 +18,18 @@ import com.wafflestudio.spring2026.waggle.dto.enrollment.MyEnrollmentResponse
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestParam
 import com.wafflestudio.spring2026.waggle.dto.enrollment.EnrollmentCreateResponse
-import com.wafflestudio.spring2026.waggle.dto.enrollment.EnrollmentUpdateResponse
 import com.wafflestudio.spring2026.waggle.service.EnrollmentService
-import com.wafflestudio.spring2026.waggle.service.EnrollmentUpdateParser
 import com.wafflestudio.spring2026.waggle.service.SeminarService
+import com.wafflestudio.spring2026.waggle.dto.enrollment.EnrollmentUpdateRequest
+import com.wafflestudio.spring2026.waggle.dto.enrollment.EnrollmentUpdateResponse
+import com.wafflestudio.spring2026.waggle.service.EnrollmentUpdateParser
+import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.media.Content
+import io.swagger.v3.oas.annotations.media.Schema
+import io.swagger.v3.oas.annotations.parameters.RequestBody as SwaggerRequestBody
+import org.springframework.web.bind.annotation.PatchMapping
+import org.springframework.web.bind.annotation.RequestBody
+import tools.jackson.databind.JsonNode
 
 @RequestMapping("/seminars/{seminarId}/enrollments")
 @RestController
@@ -33,7 +38,8 @@ class EnrollmentController(
     private val seminarService: SeminarService,
     private val accessPolicy: AccessPolicy,
     private val enrollmentUpdateParser: EnrollmentUpdateParser,
-) {
+    ) {
+
 
     /**
      * 3주차부터 신청자는 본문이 아니라 토큰으로 정해진다.
@@ -63,24 +69,44 @@ class EnrollmentController(
         @AuthenticationPrincipal principal: AuthPrincipal,
     ): ResponseEntity<Void> {
         accessPolicy.requireRookie(principal)
-        enrollmentService.cancelMyEnrollment(seminarId, principal.userId, now())
+        val seminar = seminarService.getSeminar(seminarId)
+        val enrollment = enrollmentService.getMyEnrollment(seminarId, principal.userId)
+
+        enrollmentService.deleteEnrollment(seminar, enrollment, now())
+
         return ResponseEntity.noContent().build()
     }
 
+    @Operation(summary = "수강생의 잔여 Grace Day와 탈락 여부 수정")
     @PatchMapping("/{enrollmentId}")
     fun updateEnrollment(
         @PathVariable("seminarId") seminarId: Long,
         @PathVariable("enrollmentId") enrollmentId: Long,
-        @RequestBody body: JsonNode,
-        @AuthenticationPrincipal principal: AuthPrincipal,
+        @SwaggerRequestBody(
+            required = true,
+            content = [
+                Content(
+                    schema = Schema(
+                        implementation = EnrollmentUpdateRequest::class,
+                    ),
+                ),
+            ],
+        )
+    @RequestBody body: JsonNode,
+    @AuthenticationPrincipal principal: AuthPrincipal,
     ): ResponseEntity<EnrollmentUpdateResponse> {
-        seminarService.getSeminar(seminarId)
-        enrollmentService.getEnrollment(seminarId, enrollmentId)
         accessPolicy.requireSeminarManager(principal, seminarId)
 
         val request = enrollmentUpdateParser.parse(body)
-        val enrollment = enrollmentService.updateEnrollment(seminarId, enrollmentId, request)
-        return ResponseEntity.ok(EnrollmentUpdateResponse.from(enrollment))
+        val enrollment = enrollmentService.updateEnrollment(
+            seminarId,
+            enrollmentId,
+            request,
+        )
+
+        return ResponseEntity.ok(
+            EnrollmentUpdateResponse.from(enrollment),
+        )
     }
 
     // Instant 는 시점 자체라 타임존 해석이 끼어들지 않는다.

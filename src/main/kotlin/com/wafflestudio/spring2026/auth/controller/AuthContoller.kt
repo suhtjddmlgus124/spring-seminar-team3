@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.DeleteMapping
 
 @RequestMapping("/auth")
 @RestController
@@ -56,6 +57,11 @@ class AuthController(
     @PostMapping("/logout")
     fun logout(@AuthenticationPrincipal principal: AuthPrincipal): ResponseEntity<Unit> {
         authService.logout(principal)
+        return ResponseEntity.noContent().build()
+    }
+    @DeleteMapping("/me")
+    fun withdrawMe(@AuthenticationPrincipal principal: AuthPrincipal): ResponseEntity<Void> {
+        userService.withdraw(principal.userId)
         return ResponseEntity.noContent().build()
     }
 
